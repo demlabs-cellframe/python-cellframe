@@ -451,10 +451,18 @@ PyObject *wrapping_dap_chain_cs_block_get_block_signers_rewards(PyObject *self, 
             DAP_DELETE(l_pkey);  // Free l_pkey before continuing
             continue;
         }
-        uint256_t l_value_reward = obj_chain->chain_t->callback_calc_reward(obj_chain->chain_t, &l_block_hash, l_pkey);
+        uint256_t l_value_reward = uint256_0;
+        bool l_reward_ok = obj_chain->chain_t->callback_calc_reward(obj_chain->chain_t, &l_block_hash,
+                                                                   l_pkey, &l_value_reward);
 
         // Free l_pkey as soon as we're done with it
         DAP_DELETE(l_pkey);
+        if (!l_reward_ok) {
+            // The block cannot be valued from the local state; do not expose a
+            // guessed amount to Python callers.
+            log_it(L_WARNING, "Reward value is unavailable for block %s", dap_hash_fast_to_str_static(&l_block_hash));
+            continue;
+        }
 
         PyDapHashFastObject *obj_pkey_hash = PyObject_New(PyDapHashFastObject, &DapChainHashFastObjectType);
         if (!obj_pkey_hash) {
